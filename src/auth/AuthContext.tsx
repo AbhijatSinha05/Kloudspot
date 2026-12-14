@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { loginApi } from '@/api/auth'
 import { setTokenGetter, setUnauthorizedHandler } from '@/api/client'
+import { clearPersistedQueryCache } from '@/lib/queryCache'
 
 const TOKEN_KEY = 'kloudspot_token'
 const EMAIL_KEY = 'kloudspot_email'
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(() => {
     sessionStorage.removeItem(TOKEN_KEY)
     sessionStorage.removeItem(EMAIL_KEY)
+    clearPersistedQueryCache()
     setTokenGetter(() => null)
     setToken(null)
     setEmail(null)

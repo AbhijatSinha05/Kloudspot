@@ -48,7 +48,7 @@ export function LoginPage() {
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-            <ShieldCheck className="size-5" />
+            <ShieldCheck className="size-5" strokeWidth={2} absoluteStrokeWidth />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight">
             Welcome to the Crowd Management System
@@ -105,7 +105,11 @@ export function LoginPage() {
                     onClick={() => setShowPassword((prev) => !prev)}
                     className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
                   >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    {showPassword ? (
+                      <EyeOff className="size-4" strokeWidth={1.5} absoluteStrokeWidth />
+                    ) : (
+                      <Eye className="size-4" strokeWidth={1.5} absoluteStrokeWidth />
+                    )}
                   </Button>
                 </div>
               </div>

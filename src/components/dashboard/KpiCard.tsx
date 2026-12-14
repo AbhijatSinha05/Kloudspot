@@ -33,11 +33,11 @@ export function KpiCard({
         <div className="flex items-center gap-2">
           {liveBadge && (
             <Badge variant="secondary" className="gap-1 text-[11px]">
-              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="size-1.5 rounded-full bg-status-live animate-pulse" />
               Live
             </Badge>
           )}
-          <Icon className="size-4 text-muted-foreground" />
+          <Icon className="size-4 text-muted-foreground" strokeWidth={2} absoluteStrokeWidth />
         </div>
       </CardHeader>
       <CardContent>
@@ -57,8 +57,12 @@ export function KpiCard({
                   variant={delta.direction === 'down' ? 'destructive' : 'secondary'}
                   className="gap-1 tabular-nums"
                 >
-                  {delta.direction === 'up' && <TrendingUp className="size-3" />}
-                  {delta.direction === 'down' && <TrendingDown className="size-3" />}
+                  {delta.direction === 'up' && (
+                    <TrendingUp className="size-3" strokeWidth={2} absoluteStrokeWidth />
+                  )}
+                  {delta.direction === 'down' && (
+                    <TrendingDown className="size-3" strokeWidth={2} absoluteStrokeWidth />
+                  )}
                   {delta.percent > 0 ? `+${delta.percent}%` : `${delta.percent}%`}
                 </Badge>
               )}

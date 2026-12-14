@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, Clock, Footprints, Play, RefreshCw } from 'lucide-react'
 import { getDemographics, getDwell, getFootfall, getOccupancy } from '@/api/analytics'
@@ -12,42 +13,29 @@ import { computeDeltaPercent, formatDwellMinutes } from '@/lib/metrics'
 import { getPreviousPeriodRange } from '@/lib/timezone'
 import { useRealtime } from '@/realtime/SocketContext'
 
+const HISTORICAL_STALE_MS = 24 * 60 * 60 * 1000
+const LIVE_STALE_MS = 60_000
+
 /** Main overview analytics screen combining live occupancy, KPIs, and time-series charts. */
 export function OverviewPage() {
-  const { selectedSite, selectedSiteId, preset, range, setPreset, setCustomDate } =
+  const { selectedSite, selectedSiteId, isLoadingSites, sitesError, preset, range } =
     useDashboardFilters()
   const { liveOccupancy, zoneOccupancy, startSim, simBusy } = useRealtime()
+  const [mountNowMs] = useState(() => Date.now())
 
   const prevRange = getPreviousPeriodRange(range.fromUtc, range.toUtc)
   const enabled = Boolean(selectedSiteId)
   const multiDay = preset === 'last7d'
+  const staleTime =
+    preset !== 'today' && range.toUtc < mountNowMs - 3600_000 ? HISTORICAL_STALE_MS : LIVE_STALE_MS
 
-  const footfallQuery = useQuery({
-    queryKey: ['footfall', selectedSiteId, range.fromUtc, range.toUtc],
-    queryFn: () =>
-      getFootfall({ siteId: selectedSiteId!, fromUtc: range.fromUtc, toUtc: range.toUtc }),
-    enabled,
-  })
-
-  const prevFootfallQuery = useQuery({
-    queryKey: ['footfall', selectedSiteId, prevRange.fromUtc, prevRange.toUtc],
-    queryFn: () =>
-      getFootfall({ siteId: selectedSiteId!, fromUtc: prevRange.fromUtc, toUtc: prevRange.toUtc }),
-    enabled,
-  })
-
+  // Ordered fastest-first through the analytics queue so KPIs & charts populate progressively.
   const dwellQuery = useQuery({
     queryKey: ['dwell', selectedSiteId, range.fromUtc, range.toUtc],
     queryFn: () =>
-      getDwell({ siteId: selectedSiteId!, fromUtc: range.fromUtc, toUtc: range.toUtc }),
+      getDwell({ siteId: selectedSiteId!, fromUtc: range.fromUtc, toUtc: range.toUtc }, 'high'),
     enabled,
-  })
-
-  const prevDwellQuery = useQuery({
-    queryKey: ['dwell', selectedSiteId, prevRange.fromUtc, prevRange.toUtc],
-    queryFn: () =>
-      getDwell({ siteId: selectedSiteId!, fromUtc: prevRange.fromUtc, toUtc: prevRange.toUtc }),
-    enabled,
+    staleTime,
   })
 
   const occupancyQuery = useQuery({
@@ -55,6 +43,7 @@ export function OverviewPage() {
     queryFn: () =>
       getOccupancy({ siteId: selectedSiteId!, fromUtc: range.fromUtc, toUtc: range.toUtc }),
     enabled,
+    staleTime,
   })
 
   const demographicsQuery = useQuery({
@@ -62,6 +51,44 @@ export function OverviewPage() {
     queryFn: () =>
       getDemographics({ siteId: selectedSiteId!, fromUtc: range.fromUtc, toUtc: range.toUtc }),
     enabled,
+    staleTime,
+  })
+
+  const footfallQuery = useQuery({
+    queryKey: ['footfall', selectedSiteId, range.fromUtc, range.toUtc],
+    queryFn: () =>
+      getFootfall({ siteId: selectedSiteId!, fromUtc: range.fromUtc, toUtc: range.toUtc }, 'high'),
+    enabled,
+    staleTime,
+  })
+
+  const primaryLoaded =
+    footfallQuery.isSuccess &&
+    dwellQuery.isSuccess &&
+    occupancyQuery.isSuccess &&
+    demographicsQuery.isSuccess
+
+  // Defer previous-period comparison scans until all primary metrics/charts have rendered.
+  const prevDwellQuery = useQuery({
+    queryKey: ['dwell', selectedSiteId, prevRange.fromUtc, prevRange.toUtc],
+    queryFn: () =>
+      getDwell(
+        { siteId: selectedSiteId!, fromUtc: prevRange.fromUtc, toUtc: prevRange.toUtc },
+        'low',
+      ),
+    enabled: enabled && primaryLoaded,
+    staleTime,
+  })
+
+  const prevFootfallQuery = useQuery({
+    queryKey: ['footfall', selectedSiteId, prevRange.fromUtc, prevRange.toUtc],
+    queryFn: () =>
+      getFootfall(
+        { siteId: selectedSiteId!, fromUtc: prevRange.fromUtc, toUtc: prevRange.toUtc },
+        'low',
+      ),
+    enabled: enabled && primaryLoaded,
+    staleTime,
   })
 
   const buckets = occupancyQuery.data?.buckets ?? []
@@ -79,12 +106,24 @@ export function OverviewPage() {
       : null
 
   const firstError =
-    footfallQuery.error || dwellQuery.error || occupancyQuery.error || demographicsQuery.error
+    sitesError ||
+    footfallQuery.error ||
+    dwellQuery.error ||
+    occupancyQuery.error ||
+    demographicsQuery.error
+
+  const isOverviewLoading =
+    !firstError &&
+    (isLoadingSites ||
+      !selectedSiteId ||
+      dwellQuery.isLoading ||
+      occupancyQuery.isLoading ||
+      demographicsQuery.isLoading ||
+      footfallQuery.isLoading)
 
   const noDataInRange =
     !firstError &&
-    !footfallQuery.isLoading &&
-    !occupancyQuery.isLoading &&
+    !isOverviewLoading &&
     (footfallQuery.data?.footfall ?? 0) === 0 &&
     buckets.every((b) => b.avg === 0)
 
@@ -118,14 +157,15 @@ export function OverviewPage() {
             <Button
               size="sm"
               variant="outline"
+              className="ps-2 pe-2.5"
               onClick={() => {
-                void footfallQuery.refetch()
                 void dwellQuery.refetch()
                 void occupancyQuery.refetch()
                 void demographicsQuery.refetch()
+                void footfallQuery.refetch()
               }}
             >
-              <RefreshCw className="size-3.5" />
+              <RefreshCw className="size-3.5" strokeWidth={2} absoluteStrokeWidth />
               Retry
             </Button>
           </AlertDescription>
@@ -137,22 +177,18 @@ export function OverviewPage() {
           <AlertTitle>No activity recorded for {range.label}</AlertTitle>
           <AlertDescription className="mt-2 flex flex-wrap items-center gap-2">
             <span>
-              Start the live simulator for real-time events or inspect historical staging data
-              (e.g. Oct 30, 2026).
+              Start the live simulator to stream real-time activity, or choose Latest Active in the
+              date selector.
             </span>
-            <Button size="sm" variant="outline" disabled={simBusy} onClick={startSim}>
-              <Play className="size-3.5" />
-              Start Simulator
-            </Button>
             <Button
               size="sm"
-              variant="secondary"
-              onClick={() => {
-                setCustomDate('2026-10-30')
-                setPreset('custom')
-              }}
+              variant="outline"
+              className="ps-2 pe-2.5"
+              disabled={simBusy}
+              onClick={startSim}
             >
-              View Oct 30, 2026 Sample
+              <Play className="size-3.5 translate-x-px" strokeWidth={2} absoluteStrokeWidth />
+              Start Simulator
             </Button>
           </AlertDescription>
         </Alert>
@@ -164,7 +200,7 @@ export function OverviewPage() {
           value={displayedLiveOccupancy}
           icon={Activity}
           liveBadge
-          loading={occupancyQuery.isLoading && liveOccupancy === null}
+          loading={isOverviewLoading}
           subtitle={
             liveOccupancy !== null ? 'Real-time Socket.IO feed' : 'Latest hourly baseline'
           }
@@ -173,7 +209,7 @@ export function OverviewPage() {
           title="Today's Footfall"
           value={footfallQuery.data?.footfall ?? 0}
           icon={Footprints}
-          loading={footfallQuery.isLoading}
+          loading={isOverviewLoading}
           delta={footfallDelta}
           subtitle="vs previous equal period"
         />
@@ -181,7 +217,7 @@ export function OverviewPage() {
           title="Average Dwell Time"
           value={formatDwellMinutes(dwellQuery.data?.avgDwellMinutes ?? 0)}
           icon={Clock}
-          loading={dwellQuery.isLoading}
+          loading={isOverviewLoading}
           delta={dwellDelta}
           subtitle={
             dwellQuery.data
@@ -195,14 +231,14 @@ export function OverviewPage() {
         buckets={buckets}
         timezone={occupancyQuery.data?.timezone ?? selectedSite?.timezone}
         multiDay={multiDay}
-        loading={occupancyQuery.isLoading}
+        loading={isOverviewLoading}
       />
 
       <DemographicsCharts
         buckets={demographicsQuery.data?.buckets ?? []}
         timezone={demographicsQuery.data?.timezone ?? selectedSite?.timezone}
         multiDay={multiDay}
-        loading={demographicsQuery.isLoading}
+        loading={isOverviewLoading}
       />
     </div>
   )

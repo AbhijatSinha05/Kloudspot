@@ -1,15 +1,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DashboardFilterProvider } from '@/context/DashboardFilterContext'
 import { CrowdEntriesPage } from './CrowdEntriesPage'
 
 describe('CrowdEntriesPage', () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it('renders visitor entry/exit rows including Inside status for null exitUtc', async () => {
+  it('renders visitor entry/exit rows and filters by search and Inside Only', async () => {
+    const user = userEvent.setup()
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input)
       if (url.endsWith('/api/sites')) {
@@ -34,7 +40,7 @@ describe('CrowdEntriesPage', () => {
           toUtc: 1,
           pageSize: 25,
           pageNumber: 1,
-          totalRecords: 1,
+          totalRecords: 2,
           totalPages: 1,
           records: [
             {
@@ -49,6 +55,19 @@ describe('CrowdEntriesPage', () => {
               exitUtc: null,
               exitLocal: null,
               dwellMinutes: null,
+            },
+            {
+              personId: 'p2',
+              personName: 'Dixie Okuneva',
+              gender: 'female',
+              zoneId: 'z2',
+              zoneName: 'Dubai Mall HIGH Zone',
+              severity: 'high',
+              entryUtc: 1793388900000,
+              entryLocal: '30/10/2026 19:35:00',
+              exitUtc: 1793389200000,
+              exitLocal: '30/10/2026 19:40:00',
+              dwellMinutes: 5,
             },
           ],
         }),
@@ -66,7 +85,15 @@ describe('CrowdEntriesPage', () => {
     )
 
     expect(await screen.findByText('Rosa Cronin')).toBeInTheDocument()
+    expect(screen.getByText('Dixie Okuneva')).toBeInTheDocument()
     expect(screen.getByText('Inside')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /inside only/i }))
+    expect(screen.getByText('Rosa Cronin')).toBeInTheDocument()
+    expect(screen.queryByText('Dixie Okuneva')).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/filter entries/i), 'nomatch')
+    expect(screen.getByText(/no records on this page match your current filter/i)).toBeInTheDocument()
   })
 })

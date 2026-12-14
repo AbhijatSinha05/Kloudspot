@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
   Bell,
   LogOut,
-  Menu,
   Moon,
   Play,
+  RefreshCw,
   ShieldCheck,
   Square,
   Sun,
@@ -23,7 +23,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar'
 import { useAuth } from '@/auth/AuthContext'
 import { DashboardFilterProvider, useDashboardFilters } from '@/context/DashboardFilterContext'
 import { useTheme } from '@/lib/theme'
@@ -32,37 +48,94 @@ import { SocketProvider, useRealtime } from '@/realtime/SocketContext'
 import { AlertsDrawer } from './AlertsDrawer'
 
 const PRESET_LABELS: Record<DatePreset, string> = {
+  latest: 'Latest Active',
   today: 'Today',
   yesterday: 'Yesterday',
   last7d: 'Last 7 Days',
   custom: 'Custom Date',
 }
 
-function ShellNav({ onNavigate }: { onNavigate?: () => void }) {
-  const linkClass = ({ isActive }: { isActive: boolean }) =>
-    `flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-      isActive
-        ? 'bg-primary text-primary-foreground'
-        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-    }`
+const NAV_ITEMS = [
+  { to: '/', label: 'Overview', icon: Activity },
+  { to: '/entries', label: 'Crowd Entries', icon: Users },
+] as const
+
+function AppSidebar({ onLogout }: { onLogout: () => void }) {
+  const { email } = useAuth()
+  const { pathname } = useLocation()
+  const { setOpenMobile } = useSidebar()
 
   return (
-    <nav className="flex flex-col gap-1 p-3">
-      <NavLink to="/" end className={linkClass} onClick={onNavigate}>
-        <Activity className="size-4" />
-        Overview
-      </NavLink>
-      <NavLink to="/entries" className={linkClass} onClick={onNavigate}>
-        <Users className="size-4" />
-        Crowd Entries
-      </NavLink>
-    </nav>
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border px-2 py-0">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              size="lg"
+              className="h-10 rounded-xl p-1"
+              tooltip="Kloudspot Crowd Analytics"
+              render={<Link to="/" onClick={() => setOpenMobile(false)} />}
+            >
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <ShieldCheck className="size-4" strokeWidth={2} absoluteStrokeWidth />
+              </div>
+              <div className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-semibold">Kloudspot</span>
+                <span className="truncate text-xs text-muted-foreground">Crowd Analytics</span>
+              </div>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
+                const isActive = pathname === to
+                return (
+                  <SidebarMenuItem key={to}>
+                    <SidebarMenuButton
+                      isActive={isActive}
+                      tooltip={label}
+                      render={<Link to={to} onClick={() => setOpenMobile(false)} />}
+                    >
+                      <Icon strokeWidth={isActive ? 2 : 1.5} absoluteStrokeWidth />
+                      <span>{label}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )
+              })}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <div className="px-2 py-1 text-xs text-muted-foreground truncate group-data-[collapsible=icon]:hidden">
+              {email ?? 'Operator'}
+            </div>
+            <SidebarMenuButton tooltip="Sign out" onClick={onLogout}>
+              <LogOut strokeWidth={1.5} absoluteStrokeWidth />
+              <span>Sign out</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </Sidebar>
   )
 }
 
 function AuthenticatedShellInner() {
-  const { email, logout } = useAuth()
+  const { logout } = useAuth()
   const queryClient = useQueryClient()
+  const isFetching = useIsFetching()
   const { theme, toggleTheme } = useTheme()
   const {
     sites,
@@ -87,7 +160,6 @@ function AuthenticatedShellInner() {
   } = useRealtime()
 
   const [alertsOpen, setAlertsOpen] = useState(false)
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
 
   function handleLogout() {
     queryClient.clear()
@@ -95,65 +167,13 @@ function AuthenticatedShellInner() {
   }
 
   return (
-    <div className="flex min-h-screen bg-background text-foreground">
-      <aside className="hidden w-60 shrink-0 flex-col border-r bg-sidebar md:flex">
-        <div className="flex h-14 items-center gap-2.5 border-b px-4">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <ShieldCheck className="size-4" />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-none">Kloudspot</p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">Crowd Analytics</p>
-          </div>
-        </div>
-        <div className="flex-1">
-          <ShellNav />
-        </div>
-        <div className="border-t p-3">
-          <p className="truncate text-xs text-muted-foreground">{email ?? 'Operator'}</p>
-          <Button variant="ghost" size="sm" className="mt-2 w-full justify-start" onClick={handleLogout}>
-            <LogOut className="size-4" />
-            Sign out
-          </Button>
-        </div>
-      </aside>
+    <SidebarProvider>
+      <AppSidebar onLogout={handleLogout} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-2.5 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+      <SidebarInset>
+        <header className="sticky top-0 z-30 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:h-14 md:flex-nowrap">
           <div className="flex flex-wrap items-center gap-2">
-            <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-              <SheetTrigger
-                render={
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="md:hidden"
-                    aria-label="Open menu"
-                  />
-                }
-              >
-                <Menu className="size-4" />
-              </SheetTrigger>
-              <SheetContent side="left" className="w-64 p-0">
-                <div className="flex h-14 items-center gap-2 border-b px-4 font-semibold">
-                  <ShieldCheck className="size-4" />
-                  Kloudspot
-                </div>
-                <ShellNav onNavigate={() => setMobileNavOpen(false)} />
-                <div className="mt-auto border-t p-3">
-                  <p className="truncate text-xs text-muted-foreground">{email ?? 'Operator'}</p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="mt-2 w-full justify-start"
-                    onClick={handleLogout}
-                  >
-                    <LogOut className="size-4" />
-                    Sign out
-                  </Button>
-                </div>
-              </SheetContent>
-            </Sheet>
+            <SidebarTrigger className="-ml-1" />
 
             <Select value={selectedSiteId ?? ''} onValueChange={(v) => v && setSelectedSiteId(v)}>
               <SelectTrigger className="w-[220px]" aria-label="Select site">
@@ -175,6 +195,7 @@ function AuthenticatedShellInner() {
                 <SelectValue>{PRESET_LABELS[preset]}</SelectValue>
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="latest">Latest Active</SelectItem>
                 <SelectItem value="today">Today</SelectItem>
                 <SelectItem value="yesterday">Yesterday</SelectItem>
                 <SelectItem value="last7d">Last 7 Days</SelectItem>
@@ -196,7 +217,7 @@ function AuthenticatedShellInner() {
           <div className="flex items-center gap-2">
             <Badge variant={connected ? 'secondary' : 'outline'} className="gap-1.5">
               <span
-                className={`size-2 rounded-full ${connected ? 'bg-emerald-500 animate-pulse' : 'bg-muted-foreground'}`}
+                className={`size-2 rounded-full ${connected ? 'bg-status-live animate-pulse' : 'bg-muted-foreground'}`}
               />
               {connected ? 'Live' : 'Offline'}
             </Badge>
@@ -204,11 +225,16 @@ function AuthenticatedShellInner() {
             <Button
               variant="outline"
               size="sm"
+              className="ps-2 pe-2.5"
               disabled={simBusy}
               onClick={simRunning ? stopSim : startSim}
               title={simRunning ? 'Stop live simulator' : 'Start live simulator'}
             >
-              {simRunning ? <Square className="size-3.5" /> : <Play className="size-3.5" />}
+              {simRunning ? (
+                <Square className="size-3.5" strokeWidth={2} absoluteStrokeWidth />
+              ) : (
+                <Play className="size-3.5 translate-x-px" strokeWidth={2} absoluteStrokeWidth />
+              )}
               <span className="hidden sm:inline">{simRunning ? 'Stop Sim' : 'Start Sim'}</span>
             </Button>
 
@@ -222,16 +248,34 @@ function AuthenticatedShellInner() {
                 setAlertsOpen(true)
               }}
             >
-              <Bell className="size-4" />
+              <Bell className="size-4" strokeWidth={1.5} absoluteStrokeWidth />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold text-white tabular-nums">
+                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground tabular-nums">
                   {unreadCount > 9 ? '9+' : unreadCount}
                 </span>
               )}
             </Button>
 
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Refresh analytics"
+              title="Refresh data"
+              onClick={() => void queryClient.invalidateQueries()}
+            >
+              <RefreshCw
+                className={`size-4 ${isFetching > 0 ? 'animate-spin' : ''}`}
+                strokeWidth={1.5}
+                absoluteStrokeWidth
+              />
+            </Button>
+
             <Button variant="outline" size="icon" aria-label="Toggle theme" onClick={toggleTheme}>
-              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              {theme === 'dark' ? (
+                <Sun className="size-4" strokeWidth={1.5} absoluteStrokeWidth />
+              ) : (
+                <Moon className="size-4" strokeWidth={1.5} absoluteStrokeWidth />
+              )}
             </Button>
           </div>
         </header>
@@ -239,7 +283,7 @@ function AuthenticatedShellInner() {
         <main className="flex-1 p-4 md:p-6">
           <Outlet />
         </main>
-      </div>
+      </SidebarInset>
 
       <AlertsDrawer
         open={alertsOpen}
@@ -247,7 +291,7 @@ function AuthenticatedShellInner() {
         alerts={alerts}
         onClear={clearAlerts}
       />
-    </div>
+    </SidebarProvider>
   )
 }
 
@@ -260,7 +304,7 @@ function SocketConnector() {
   )
 }
 
-/** Authenticated dashboard layout shell with site/date filters and real-time Socket.IO stream. */
+/** Authenticated dashboard layout shell with shadcn Sidebar, site/date filters, and Socket.IO stream. */
 export function AppShell() {
   return (
     <DashboardFilterProvider>

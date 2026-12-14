@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import { getEntryExit } from '@/api/analytics'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import {
   Select,
   SelectContent,
@@ -25,12 +26,21 @@ import {
 import { useDashboardFilters } from '@/context/DashboardFilterContext'
 import { formatDwellMinutes } from '@/lib/metrics'
 
+const HISTORICAL_STALE_MS = 24 * 60 * 60 * 1000
+const LIVE_STALE_MS = 60_000
+
 /** Paginated visit-level entry/exit audit table for the selected site and date window. */
 export function CrowdEntriesPage() {
-  const { selectedSite, selectedSiteId, range } = useDashboardFilters()
+  const { selectedSite, selectedSiteId, preset, range } = useDashboardFilters()
+  const [mountNowMs] = useState(() => Date.now())
   const filterKey = `${selectedSiteId ?? ''}:${range.fromUtc}:${range.toUtc}`
   const [pagination, setPagination] = useState({ key: filterKey, page: 1 })
   const [pageSize, setPageSize] = useState(25)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [insideOnly, setInsideOnly] = useState(false)
+  const staleTime =
+    preset !== 'today' && range.toUtc < mountNowMs - 3600_000 ? HISTORICAL_STALE_MS : LIVE_STALE_MS
+
   const pageNumber = pagination.key === filterKey ? pagination.page : 1
   const setPageNumber = (next: number | ((prev: number) => number)) =>
     setPagination((prev) => {
@@ -50,10 +60,25 @@ export function CrowdEntriesPage() {
       }),
     enabled: Boolean(selectedSiteId),
     placeholderData: keepPreviousData,
+    staleTime,
   })
 
   const data = query.data
-  const records = data?.records ?? []
+  const records = data?.records
+  const filteredRecords = useMemo(() => {
+    const list = records ?? []
+    const q = searchTerm.trim().toLowerCase()
+    return list.filter((rec) => {
+      if (insideOnly && rec.exitUtc !== null) return false
+      if (!q) return true
+      return (
+        rec.personName.toLowerCase().includes(q) ||
+        rec.zoneName.toLowerCase().includes(q) ||
+        String(rec.severity).toLowerCase().includes(q)
+      )
+    })
+  }, [records, searchTerm, insideOnly])
+
   const totalPages = Math.max(1, data?.totalPages ?? 1)
   const totalRecords = data?.totalRecords ?? 0
 
@@ -75,8 +100,8 @@ export function CrowdEntriesPage() {
             <span>
               {query.error instanceof Error ? query.error.message : 'Unexpected API error'}
             </span>
-            <Button size="sm" variant="outline" onClick={() => void query.refetch()}>
-              <RefreshCw className="size-3.5" />
+            <Button size="sm" variant="outline" className="ps-2 pe-2.5" onClick={() => void query.refetch()}>
+              <RefreshCw className="size-3.5" strokeWidth={2} absoluteStrokeWidth />
               Retry
             </Button>
           </AlertDescription>
@@ -91,8 +116,32 @@ export function CrowdEntriesPage() {
               {totalRecords.toLocaleString()} total records
             </CardDescription>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Rows per page</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.5}
+                absoluteStrokeWidth
+              />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Filter current page..."
+                aria-label="Filter entries"
+                className="h-8 w-[190px] pl-8"
+              />
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              variant={insideOnly ? 'default' : 'outline'}
+              onClick={() => setInsideOnly((prev) => !prev)}
+            >
+              Inside Only
+            </Button>
+
+            <span className="ml-1 text-xs text-muted-foreground">Rows</span>
             <Select
               value={String(pageSize)}
               onValueChange={(v) => {
@@ -102,7 +151,7 @@ export function CrowdEntriesPage() {
                 }
               }}
             >
-              <SelectTrigger className="w-[80px]" aria-label="Rows per page">
+              <SelectTrigger className="w-[72px]" aria-label="Rows per page">
                 <SelectValue>{String(pageSize)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -121,9 +170,11 @@ export function CrowdEntriesPage() {
                 <Skeleton key={idx} className="h-10 w-full" />
               ))}
             </div>
-          ) : records.length === 0 ? (
+          ) : filteredRecords.length === 0 ? (
             <div className="py-12 text-center text-sm text-muted-foreground">
-              No entry/exit records found for this site and date range.
+              {(records?.length ?? 0) === 0
+                ? 'No entry/exit records found for this site and date range.'
+                : 'No records on this page match your current filter.'}
             </div>
           ) : (
             <>
@@ -140,7 +191,7 @@ export function CrowdEntriesPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {records.map((rec) => (
+                    {filteredRecords.map((rec) => (
                       <TableRow key={`${rec.personId}-${rec.entryUtc}`}>
                         <TableCell className="font-medium">{rec.personName}</TableCell>
                         <TableCell className="capitalize text-muted-foreground">
@@ -184,20 +235,30 @@ export function CrowdEntriesPage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="ps-2 pe-2.5"
                     disabled={pageNumber <= 1 || query.isFetching}
                     onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
                   >
-                    <ChevronLeft className="size-4" />
+                    <ChevronLeft
+                      className="size-4 rtl:-scale-x-100"
+                      strokeWidth={2}
+                      absoluteStrokeWidth
+                    />
                     Previous
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
+                    className="ps-2.5 pe-2"
                     disabled={pageNumber >= totalPages || query.isFetching}
                     onClick={() => setPageNumber((p) => Math.min(totalPages, p + 1))}
                   >
                     Next
-                    <ChevronRight className="size-4" />
+                    <ChevronRight
+                      className="size-4 rtl:-scale-x-100"
+                      strokeWidth={2}
+                      absoluteStrokeWidth
+                    />
                   </Button>
                 </div>
               </div>

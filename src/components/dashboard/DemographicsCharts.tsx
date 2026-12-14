@@ -64,7 +64,10 @@ export function DemographicsCharts({
               No demographic data for this period.
             </div>
           ) : (
-            <ChartContainer config={chartConfig} className="h-[280px] w-full">
+            <ChartContainer
+              config={chartConfig}
+              className="h-[280px] w-full animate-in fade-in-0 duration-300"
+            >
               <LineChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis dataKey="time" tickLine={false} axisLine={false} minTickGap={24} />
@@ -76,6 +79,9 @@ export function DemographicsCharts({
                   stroke="var(--color-male)"
                   strokeWidth={2}
                   dot={false}
+                  isAnimationActive
+                  animationDuration={850}
+                  animationEasing="ease-out"
                 />
                 <Line
                   type="monotone"
@@ -83,6 +89,10 @@ export function DemographicsCharts({
                   stroke="var(--color-female)"
                   strokeWidth={2}
                   dot={false}
+                  isAnimationActive
+                  animationBegin={100}
+                  animationDuration={850}
+                  animationEasing="ease-out"
                 />
               </LineChart>
             </ChartContainer>
@@ -103,7 +113,7 @@ export function DemographicsCharts({
               No gender breakdown available.
             </div>
           ) : (
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center animate-in fade-in-0 duration-300">
               <ChartContainer config={chartConfig} className="h-[210px] w-full">
                 <PieChart>
                   <ChartTooltip content={<ChartTooltipContent />} />
@@ -114,6 +124,9 @@ export function DemographicsCharts({
                     innerRadius={56}
                     outerRadius={82}
                     paddingAngle={3}
+                    isAnimationActive
+                    animationDuration={800}
+                    animationEasing="ease-out"
                   >
                     {pieData.map((entry) => (
                       <Cell key={entry.name} fill={entry.fill} />
