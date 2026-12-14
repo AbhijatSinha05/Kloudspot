@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Agentation } from 'agentation'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
+import { ApiError } from '@/api/client'
 import { AuthProvider } from '@/auth/AuthContext'
 import { ProtectedRoute } from '@/auth/ProtectedRoute'
 import { AppShell } from '@/components/layout/AppShell'
@@ -24,7 +25,15 @@ const CrowdEntriesPage = lazy(() =>
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (
+          error instanceof ApiError &&
+          (error.status === 401 || error.status === 403 || error.status >= 500)
+        ) {
+          return false
+        }
+        return failureCount < 1
+      },
       refetchOnWindowFocus: false,
       gcTime: 24 * 60 * 60 * 1000,
     },

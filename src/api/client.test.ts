@@ -30,4 +30,35 @@ describe('apiRequest', () => {
     await expect(apiRequest('/api/sites')).rejects.toBeInstanceOf(ApiError)
     expect(onUnauth).toHaveBeenCalledTimes(1)
   })
+
+  it('sanitizes HTML 504 gateway error pages instead of exposing raw HTML', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('<html><head><title>504 Gateway Time-out</title></head></html>', {
+        status: 504,
+      }),
+    )
+
+    await expect(apiRequest('/api/analytics/footfall')).rejects.toMatchObject({
+      status: 504,
+      message: expect.stringContaining('Gateway timeout (504)'),
+    })
+  })
+
+  it('aborts hung requests after timeoutMs and throws ApiError 504', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_input, init) =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'))
+          })
+        }),
+    )
+
+    await expect(
+      apiRequest('/api/analytics/dwell', {}, { timeoutMs: 10 }),
+    ).rejects.toMatchObject({
+      status: 504,
+      message: expect.stringContaining('Request timed out'),
+    })
+  })
 })
