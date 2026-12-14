@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
+import { TextMorph } from 'torph/react'
 import {
   Activity,
   Bell,
@@ -208,7 +209,7 @@ function AuthenticatedShellInner() {
                 type="date"
                 value={customDate}
                 onChange={(e) => e.target.value && setCustomDate(e.target.value)}
-                className="w-[155px] tabular-nums"
+                className="toolbar-control-enter w-[155px] tabular-nums"
                 aria-label="Custom date"
               />
             )}
@@ -250,8 +251,10 @@ function AuthenticatedShellInner() {
             >
               <Bell className="size-4" strokeWidth={1.5} absoluteStrokeWidth />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground tabular-nums">
-                  {unreadCount > 9 ? '9+' : unreadCount}
+                <span className="alert-badge-enter absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground tabular-nums">
+                  <TextMorph respectReducedMotion>
+                    {unreadCount > 9 ? '9+' : String(unreadCount)}
+                  </TextMorph>
                 </span>
               )}
             </Button>

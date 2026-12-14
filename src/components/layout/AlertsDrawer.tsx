@@ -59,7 +59,7 @@ export function AlertsDrawer({ open, onOpenChange, alerts, onClear }: AlertsDraw
             visible.map((alert) => (
               <div
                 key={alert.id}
-                className="flex flex-col gap-1 rounded-lg border border-transparent bg-card p-3 text-card-foreground shadow-(--shadow-border)"
+                className="alert-item-enter flex flex-col gap-1 rounded-lg border border-transparent bg-card p-3 text-card-foreground shadow-(--shadow-border)"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-medium">{alert.zoneLabel}</span>

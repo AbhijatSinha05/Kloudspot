@@ -1,5 +1,6 @@
 *.pdf
 docs
+plans
 logs
 *.log
 npm-debug.log*
