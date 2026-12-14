@@ -9,6 +9,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
+import { usePrefersReducedMotion } from '@/hooks/use-reduced-motion'
 import { formatBucketHourLabel } from '@/lib/metrics'
 
 const chartConfig = {
@@ -30,6 +31,7 @@ export function DemographicsCharts({
   multiDay,
   loading,
 }: DemographicsChartsProps) {
+  const reducedMotion = usePrefersReducedMotion()
   const series = buckets.map((b) => ({
     time: formatBucketHourLabel(b.local, multiDay),
     fullLocal: b.local,
@@ -66,7 +68,7 @@ export function DemographicsCharts({
           ) : (
             <ChartContainer
               config={chartConfig}
-              className="h-[280px] w-full animate-in fade-in-0 duration-300"
+              className="h-[280px] w-full animate-in fade-in-0 duration-300 ease-out"
             >
               <LineChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -79,7 +81,7 @@ export function DemographicsCharts({
                   stroke="var(--color-male)"
                   strokeWidth={2}
                   dot={false}
-                  isAnimationActive
+                  isAnimationActive={!reducedMotion}
                   animationDuration={850}
                   animationEasing="ease-out"
                 />
@@ -89,7 +91,7 @@ export function DemographicsCharts({
                   stroke="var(--color-female)"
                   strokeWidth={2}
                   dot={false}
-                  isAnimationActive
+                  isAnimationActive={!reducedMotion}
                   animationBegin={100}
                   animationDuration={850}
                   animationEasing="ease-out"
@@ -113,7 +115,7 @@ export function DemographicsCharts({
               No gender breakdown available.
             </div>
           ) : (
-            <div className="flex flex-col items-center animate-in fade-in-0 duration-300">
+            <div className="flex flex-col items-center animate-in fade-in-0 duration-300 ease-out">
               <ChartContainer config={chartConfig} className="h-[210px] w-full">
                 <PieChart>
                   <ChartTooltip content={<ChartTooltipContent />} />
@@ -124,7 +126,7 @@ export function DemographicsCharts({
                     innerRadius={56}
                     outerRadius={82}
                     paddingAngle={3}
-                    isAnimationActive
+                    isAnimationActive={!reducedMotion}
                     animationDuration={800}
                     animationEasing="ease-out"
                   >
@@ -137,11 +139,11 @@ export function DemographicsCharts({
               <div className="mt-2 flex gap-6 text-sm tabular-nums">
                 <div className="flex items-center gap-2">
                   <span className="size-2.5 rounded-full" style={{ background: 'var(--chart-2)' }} />
-                  <TextMorph>{`Male ${Math.round((totals.male / grandTotal) * 100)}%`}</TextMorph>
+                  <TextMorph respectReducedMotion>{`Male ${Math.round((totals.male / grandTotal) * 100)}%`}</TextMorph>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="size-2.5 rounded-full" style={{ background: 'var(--chart-4)' }} />
-                  <TextMorph>{`Female ${Math.round((totals.female / grandTotal) * 100)}%`}</TextMorph>
+                  <TextMorph respectReducedMotion>{`Female ${Math.round((totals.female / grandTotal) * 100)}%`}</TextMorph>
                 </div>
               </div>
             </div>

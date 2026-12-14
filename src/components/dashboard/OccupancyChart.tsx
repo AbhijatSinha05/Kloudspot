@@ -8,6 +8,7 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { Skeleton } from '@/components/ui/skeleton'
+import { usePrefersReducedMotion } from '@/hooks/use-reduced-motion'
 import { formatBucketHourLabel } from '@/lib/metrics'
 
 const chartConfig = {
@@ -26,6 +27,7 @@ interface OccupancyChartProps {
 
 /** Time-series area chart rendering hourly occupancy averages in site local time. */
 export function OccupancyChart({ buckets, timezone, multiDay, loading }: OccupancyChartProps) {
+  const reducedMotion = usePrefersReducedMotion()
   const data = buckets.map((b) => ({
     time: formatBucketHourLabel(b.local, multiDay),
     fullLocal: b.local,
@@ -50,7 +52,7 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
         ) : (
           <ChartContainer
             config={chartConfig}
-            className="h-[280px] w-full animate-in fade-in-0 duration-300"
+            className="h-[280px] w-full animate-in fade-in-0 duration-300 ease-out"
           >
             <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
@@ -64,7 +66,7 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
                 fill="var(--color-avg)"
                 fillOpacity={0.18}
                 strokeWidth={2}
-                isAnimationActive
+                isAnimationActive={!reducedMotion}
                 animationDuration={850}
                 animationEasing="ease-out"
               />

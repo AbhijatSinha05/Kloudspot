@@ -217,7 +217,7 @@ function AuthenticatedShellInner() {
           <div className="flex items-center gap-2">
             <Badge variant={connected ? 'secondary' : 'outline'} className="gap-1.5">
               <span
-                className={`size-2 rounded-full ${connected ? 'bg-status-live animate-pulse' : 'bg-muted-foreground'}`}
+                className={`size-2 rounded-full ${connected ? 'bg-status-live motion-safe:animate-pulse' : 'bg-muted-foreground'}`}
               />
               {connected ? 'Live' : 'Offline'}
             </Badge>

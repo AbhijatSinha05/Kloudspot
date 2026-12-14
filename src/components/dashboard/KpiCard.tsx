@@ -33,7 +33,7 @@ export function KpiCard({
         <div className="flex items-center gap-2">
           {liveBadge && (
             <Badge variant="secondary" className="gap-1 text-[11px]">
-              <span className="size-1.5 rounded-full bg-status-live animate-pulse" />
+              <span className="size-1.5 rounded-full bg-status-live motion-safe:animate-pulse" />
               Live
             </Badge>
           )}
@@ -49,7 +49,9 @@ export function KpiCard({
         ) : (
           <>
             <div className="text-3xl font-semibold tracking-tight tabular-nums">
-              <TextMorph>{typeof value === 'number' ? value.toLocaleString() : value}</TextMorph>
+              <TextMorph respectReducedMotion>
+                {typeof value === 'number' ? value.toLocaleString() : value}
+              </TextMorph>
             </div>
             <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
               {delta && (

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react'
 
 type Theme = 'light' | 'dark'
 
@@ -16,13 +16,37 @@ function getInitialTheme(): Theme {
   return window.localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light'
 }
 
-/** Provides light/dark theme state synchronized with the root `dark` class and localStorage. */
+function suppressTransitionsForFrame(applyChange: () => void) {
+  const style = document.createElement('style')
+  style.append(document.createTextNode('*,*::before,*::after{transition:none !important}'))
+  document.head.append(style)
+
+  applyChange()
+  void document.body.offsetHeight
+
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => style.remove())
+  })
+}
+
+/** Provides light/dark theme state with transition suppression on switch. */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>(getInitialTheme)
+  const isFirstMount = useRef(true)
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-    window.localStorage.setItem(STORAGE_KEY, theme)
+    const apply = () => {
+      document.documentElement.classList.toggle('dark', theme === 'dark')
+      window.localStorage.setItem(STORAGE_KEY, theme)
+    }
+
+    if (isFirstMount.current) {
+      isFirstMount.current = false
+      apply()
+      return
+    }
+
+    suppressTransitionsForFrame(apply)
   }, [theme])
 
   const toggleTheme = () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))

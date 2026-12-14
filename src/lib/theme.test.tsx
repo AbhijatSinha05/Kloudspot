@@ -33,5 +33,6 @@ describe('ThemeProvider', () => {
     expect(screen.getByRole('button')).toHaveTextContent('mode:dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(localStorage.getItem('kloudspot_theme')).toBe('dark')
+    expect(document.head.textContent).toContain('transition:none !important')
   })
 })
