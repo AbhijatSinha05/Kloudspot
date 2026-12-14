@@ -185,8 +185,13 @@ function AuthenticatedShellInner() {
 
             <Select value={selectedSiteId ?? ''} onValueChange={(v) => v && setSelectedSiteId(v)}>
               <SelectTrigger
-                className="h-9 w-[min(220px,calc(100vw-100px))] sm:w-[220px]"
+                className="h-9 w-[min(220px,calc(100vw-100px))] min-w-0 sm:w-[220px]"
                 aria-label="Select site"
+                title={
+                  selectedSite
+                    ? `${selectedSite.name} (${selectedSite.city})`
+                    : 'Loading sites...'
+                }
               >
                 <SelectValue placeholder="Select site">
                   {selectedSite ? `${selectedSite.name} (${selectedSite.city})` : 'Loading sites...'}
@@ -194,8 +199,14 @@ function AuthenticatedShellInner() {
               </SelectTrigger>
               <SelectContent>
                 {sites.map((site) => (
-                  <SelectItem key={site.siteId} value={site.siteId}>
-                    {site.name} ({site.city})
+                  <SelectItem
+                    key={site.siteId}
+                    value={site.siteId}
+                    title={`${site.name} (${site.city})`}
+                  >
+                    <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">
+                      {site.name} ({site.city})
+                    </span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -219,7 +230,7 @@ function AuthenticatedShellInner() {
                 type="date"
                 value={customDate}
                 onChange={(e) => e.target.value && setCustomDate(e.target.value)}
-                className="toolbar-control-enter h-9 w-[155px] tabular-nums"
+                className="toolbar-control-enter h-9 w-full max-w-[155px] shrink-0 tabular-nums sm:w-[155px]"
                 aria-label="Custom date"
               />
             )}
