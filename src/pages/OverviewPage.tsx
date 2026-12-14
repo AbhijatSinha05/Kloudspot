@@ -131,22 +131,25 @@ export function OverviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Overview Dashboard</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             {selectedSite
               ? `${selectedSite.name} (${selectedSite.city}, ${selectedSite.country}) • ${selectedSite.zones.length} zones • ${range.label}`
               : 'Loading site analytics...'}
           </p>
         </div>
         {zoneEntries.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {zoneEntries.map(([zone, count]) => (
-              <Badge key={zone} variant="outline" className="tabular-nums">
-                {zone}: {count}
-              </Badge>
-            ))}
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <span className="text-xs text-muted-foreground">Current zone occupancy</span>
+            <div className="flex max-w-full flex-wrap gap-1.5 sm:justify-end">
+              {zoneEntries.map(([zone, count]) => (
+                <Badge key={zone} variant="outline" className="tabular-nums">
+                  {zone}: {count}
+                </Badge>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -196,7 +199,7 @@ export function OverviewPage() {
         </Alert>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <KpiCard
           title="Live Occupancy"
           value={displayedLiveOccupancy}

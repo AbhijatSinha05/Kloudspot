@@ -68,16 +68,16 @@ function AppSidebar({ onLogout }: { onLogout: () => void }) {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 shrink-0 justify-center border-b border-sidebar-border px-2 py-0">
+      <SidebarHeader className="h-16 shrink-0 justify-center border-b border-sidebar-border px-3 py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               size="lg"
-              className="h-10 rounded-xl p-1"
+              className="h-11 rounded-lg p-1"
               tooltip="Kloudspot Crowd Analytics"
               render={<Link to="/" onClick={() => setOpenMobile(false)} />}
             >
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <ShieldCheck className="size-4" strokeWidth={2} absoluteStrokeWidth />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
@@ -91,7 +91,7 @@ function AppSidebar({ onLogout }: { onLogout: () => void }) {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
@@ -100,8 +100,15 @@ function AppSidebar({ onLogout }: { onLogout: () => void }) {
                   <SidebarMenuItem key={to}>
                     <SidebarMenuButton
                       isActive={isActive}
+                      className="h-10 rounded-lg"
                       tooltip={label}
-                      render={<Link to={to} onClick={() => setOpenMobile(false)} />}
+                      render={
+                        <Link
+                          to={to}
+                          aria-current={isActive ? 'page' : undefined}
+                          onClick={() => setOpenMobile(false)}
+                        />
+                      }
                     >
                       <Icon strokeWidth={isActive ? 2 : 1.5} absoluteStrokeWidth />
                       <span>{label}</span>
@@ -172,12 +179,15 @@ function AuthenticatedShellInner() {
       <AppSidebar onLogout={handleLogout} />
 
       <SidebarInset>
-        <header className="sticky top-0 z-30 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-background/95 px-4 py-2 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:h-14 md:flex-nowrap">
-          <div className="flex flex-wrap items-center gap-2">
-            <SidebarTrigger className="-ml-1" />
+        <header className="sticky top-0 z-30 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b bg-background px-4 py-2 sm:px-5 xl:h-14 xl:flex-nowrap xl:gap-4 xl:px-6">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <SidebarTrigger className="-ms-1" />
 
             <Select value={selectedSiteId ?? ''} onValueChange={(v) => v && setSelectedSiteId(v)}>
-              <SelectTrigger className="w-[220px]" aria-label="Select site">
+              <SelectTrigger
+                className="h-9 w-[min(220px,calc(100vw-100px))] sm:w-[220px]"
+                aria-label="Select site"
+              >
                 <SelectValue placeholder="Select site">
                   {selectedSite ? `${selectedSite.name} (${selectedSite.city})` : 'Loading sites...'}
                 </SelectValue>
@@ -192,7 +202,7 @@ function AuthenticatedShellInner() {
             </Select>
 
             <Select value={preset} onValueChange={(v) => v && setPreset(v as DatePreset)}>
-              <SelectTrigger className="w-[140px]" aria-label="Date range">
+              <SelectTrigger className="h-9 w-[140px]" aria-label="Date range">
                 <SelectValue>{PRESET_LABELS[preset]}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -209,13 +219,13 @@ function AuthenticatedShellInner() {
                 type="date"
                 value={customDate}
                 onChange={(e) => e.target.value && setCustomDate(e.target.value)}
-                className="toolbar-control-enter w-[155px] tabular-nums"
+                className="toolbar-control-enter h-9 w-[155px] tabular-nums"
                 aria-label="Custom date"
               />
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center justify-between gap-2 sm:justify-end xl:w-auto xl:shrink-0">
             <Badge variant={connected ? 'secondary' : 'outline'} className="gap-1.5">
               <span
                 className={`size-2 rounded-full ${connected ? 'bg-status-live motion-safe:animate-pulse' : 'bg-muted-foreground'}`}
@@ -227,6 +237,7 @@ function AuthenticatedShellInner() {
               variant="outline"
               size="sm"
               className="ps-2 pe-2.5"
+              aria-label={simRunning ? 'Stop live simulator' : 'Start live simulator'}
               disabled={simBusy}
               onClick={simRunning ? stopSim : startSim}
               title={simRunning ? 'Stop live simulator' : 'Start live simulator'}
@@ -273,7 +284,13 @@ function AuthenticatedShellInner() {
               />
             </Button>
 
-            <Button variant="outline" size="icon" aria-label="Toggle theme" onClick={toggleTheme}>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+              onClick={toggleTheme}
+            >
               {theme === 'dark' ? (
                 <Sun className="size-4" strokeWidth={1.5} absoluteStrokeWidth />
               ) : (
@@ -283,9 +300,11 @@ function AuthenticatedShellInner() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 md:p-6">
-          <Outlet />
-        </main>
+        <div className="flex-1 p-4 sm:p-5 lg:px-8 lg:py-7">
+          <div className="mx-auto w-full max-w-[1680px]">
+            <Outlet />
+          </div>
+        </div>
       </SidebarInset>
 
       <AlertsDrawer

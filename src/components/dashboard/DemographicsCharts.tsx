@@ -57,9 +57,9 @@ export function DemographicsCharts({
       <Card className="lg:col-span-2">
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle>Demographics Timeline</CardTitle>
+            <CardTitle>Demographic trends</CardTitle>
             <CardDescription>
-              Male vs Female hourly presence {timezone ? `(${timezone})` : ''}
+              Hourly presence by gender{timezone ? ` · ${timezone}` : ''}
             </CardDescription>
           </div>
           {!loading && series.length > 0 && (
@@ -83,10 +83,7 @@ export function DemographicsCharts({
               No demographic data for this period.
             </div>
           ) : (
-            <ChartContainer
-              config={chartConfig}
-              className="h-[280px] w-full animate-in fade-in-0 duration-300 ease-out"
-            >
+            <ChartContainer config={chartConfig} className="h-[280px] w-full">
               <LineChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis dataKey="time" tickLine={false} axisLine={false} minTickGap={24} />
@@ -121,7 +118,7 @@ export function DemographicsCharts({
 
       <Card>
         <CardHeader>
-          <CardTitle>Gender Breakdown</CardTitle>
+          <CardTitle>Gender share</CardTitle>
           <CardDescription>Share across selected period</CardDescription>
         </CardHeader>
         <CardContent>
@@ -132,7 +129,7 @@ export function DemographicsCharts({
               No gender breakdown available.
             </div>
           ) : (
-            <div className="flex flex-col items-center animate-in fade-in-0 duration-300 ease-out">
+            <div className="flex flex-col items-center">
               <div className="relative w-full">
                 <ChartContainer config={chartConfig} className="h-[200px] w-full">
                   <PieChart>

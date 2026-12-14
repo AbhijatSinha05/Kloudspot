@@ -44,9 +44,9 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
         <div>
-          <CardTitle>Overall Occupancy Timeline</CardTitle>
+          <CardTitle>Occupancy over time</CardTitle>
           <CardDescription>
-            Hourly average occupancy {timezone ? `(${timezone})` : ''}
+            Hourly average occupancy{timezone ? ` · ${timezone}` : ''}
           </CardDescription>
         </div>
         {!loading && peakBucket && peakBucket.avg > 0 && (
@@ -65,7 +65,7 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
         ) : (
           <ChartContainer
             config={chartConfig}
-            className="h-[280px] w-full animate-in fade-in-0 duration-300 ease-out"
+            className="h-[280px] w-full"
           >
             <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <defs>

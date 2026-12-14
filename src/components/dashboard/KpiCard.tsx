@@ -27,9 +27,9 @@ export function KpiCard({
   liveBadge,
 }: KpiCardProps) {
   return (
-    <Card>
+    <Card className="min-h-[144px] justify-between">
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <CardTitle className="text-sm font-medium">{title}</CardTitle>
         <div className="flex items-center gap-2">
           {liveBadge && (
             <Badge variant="secondary" className="gap-1 text-[11px]">
@@ -37,7 +37,9 @@ export function KpiCard({
               Live
             </Badge>
           )}
-          <Icon className="size-4 text-muted-foreground" strokeWidth={2} absoluteStrokeWidth />
+          <span className="flex size-8 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            <Icon className="size-4" strokeWidth={1.75} absoluteStrokeWidth />
+          </span>
         </div>
       </CardHeader>
       <CardContent>

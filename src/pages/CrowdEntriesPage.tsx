@@ -85,10 +85,10 @@ export function CrowdEntriesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Crowd Entries</h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-2xl font-semibold tracking-tight">Crowd entries</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           {selectedSite
-            ? `Visit-level entry and exit records for ${selectedSite.name} (${range.label})`
+            ? `Visit-level entry and exit records for ${selectedSite.name} · ${range.label}`
             : 'Loading entries...'}
         </p>
       </div>
@@ -100,7 +100,12 @@ export function CrowdEntriesPage() {
             <span>
               {query.error instanceof Error ? query.error.message : 'Unexpected API error'}
             </span>
-            <Button size="sm" variant="outline" className="ps-2 pe-2.5" onClick={() => void query.refetch()}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="ps-2 pe-2.5"
+              onClick={() => void query.refetch()}
+            >
               <RefreshCw className="size-3.5" strokeWidth={2} absoluteStrokeWidth />
               Retry
             </Button>
@@ -109,17 +114,18 @@ export function CrowdEntriesPage() {
       )}
 
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-          <div>
-            <CardTitle>Entry / Exit Records</CardTitle>
+        <CardHeader className="flex flex-col items-stretch gap-4 border-b sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <CardTitle>Visitor log</CardTitle>
             <CardDescription className="tabular-nums">
-              {totalRecords.toLocaleString()} total records
+              <span className="font-medium text-foreground">{totalRecords.toLocaleString()}</span>
+              {' '}records in this period
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full sm:w-[220px]">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
                 strokeWidth={1.5}
                 absoluteStrokeWidth
               />
@@ -128,7 +134,7 @@ export function CrowdEntriesPage() {
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Filter current page..."
                 aria-label="Filter entries"
-                className="h-8 w-[190px] pl-8"
+                className="h-9 w-full ps-8 sm:h-8"
               />
             </div>
 
@@ -136,6 +142,7 @@ export function CrowdEntriesPage() {
               type="button"
               size="sm"
               variant={insideOnly ? 'default' : 'outline'}
+              aria-pressed={insideOnly}
               onClick={() => setInsideOnly((prev) => !prev)}
             >
               Inside Only
@@ -157,94 +164,106 @@ export function CrowdEntriesPage() {
               </Button>
             )}
 
-            <span className="ml-1 text-xs text-muted-foreground">Rows</span>
-            <Select
-              value={String(pageSize)}
-              onValueChange={(v) => {
-                if (v) {
-                  setPageSize(Number(v))
-                  setPageNumber(1)
-                }
-              }}
-            >
-              <SelectTrigger className="w-[72px]" aria-label="Rows per page">
-                <SelectValue>{String(pageSize)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="10">10</SelectItem>
-                <SelectItem value="25">25</SelectItem>
-                <SelectItem value="50">50</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-2 sm:ms-1 sm:border-s sm:ps-3">
+              <span className="text-xs text-muted-foreground">Rows</span>
+              <Select
+                value={String(pageSize)}
+                onValueChange={(v) => {
+                  if (v) {
+                    setPageSize(Number(v))
+                    setPageNumber(1)
+                  }
+                }}
+              >
+                <SelectTrigger className="h-8 w-[72px]" aria-label="Rows per page">
+                  <SelectValue>{String(pageSize)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="10">10</SelectItem>
+                  <SelectItem value="25">25</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </CardHeader>
 
         <CardContent>
           {query.isLoading ? (
-            <div className="space-y-2">
+            <div className="space-y-2" aria-label="Loading visitor records">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <Skeleton key={idx} className="h-10 w-full" />
               ))}
             </div>
           ) : filteredRecords.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">
+            <div className="py-14 text-center text-sm text-muted-foreground">
               {(records?.length ?? 0) === 0
                 ? 'No entry/exit records found for this site and date range.'
                 : 'No records on this page match your current filter.'}
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-muted/40">
-                    <TableRow>
-                      <TableHead>Visitor</TableHead>
-                      <TableHead>Gender</TableHead>
-                      <TableHead>Zone</TableHead>
-                      <TableHead>Entry Time</TableHead>
-                      <TableHead>Exit Time</TableHead>
-                      <TableHead className="text-right">Dwell Time</TableHead>
+              <Table className="min-w-[760px]">
+                <TableHeader className="bg-muted/40">
+                  <TableRow>
+                    <TableHead className="h-10 font-medium text-muted-foreground">
+                      Visitor
+                    </TableHead>
+                    <TableHead className="h-10 font-medium text-muted-foreground">
+                      Gender
+                    </TableHead>
+                    <TableHead className="h-10 font-medium text-muted-foreground">
+                      Zone
+                    </TableHead>
+                    <TableHead className="h-10 font-medium text-muted-foreground">
+                      Entry Time
+                    </TableHead>
+                    <TableHead className="h-10 font-medium text-muted-foreground">
+                      Exit Time
+                    </TableHead>
+                    <TableHead className="h-10 text-right font-medium text-muted-foreground">
+                      Dwell Time
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredRecords.map((rec) => (
+                    <TableRow key={`${rec.personId}-${rec.entryUtc}`} className="hover:bg-muted/30">
+                      <TableCell className="font-medium">{rec.personName}</TableCell>
+                      <TableCell className="capitalize text-muted-foreground">
+                        {rec.gender ?? '—'}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span>{rec.zoneName}</span>
+                          <Badge
+                            variant={rec.severity === 'high' ? 'destructive' : 'outline'}
+                            className="capitalize"
+                          >
+                            {rec.severity}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell className="tabular-nums text-muted-foreground">
+                        {rec.entryLocal}
+                      </TableCell>
+                      <TableCell className="tabular-nums">
+                        {rec.exitLocal ? (
+                          <span className="text-muted-foreground">{rec.exitLocal}</span>
+                        ) : (
+                          <Badge variant="secondary" className="gap-1.5">
+                            <span className="size-1.5 rounded-full bg-status-live motion-safe:animate-pulse" />
+                            Inside
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatDwellMinutes(rec.dwellMinutes)}
+                      </TableCell>
                     </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredRecords.map((rec) => (
-                      <TableRow key={`${rec.personId}-${rec.entryUtc}`}>
-                        <TableCell className="font-medium">{rec.personName}</TableCell>
-                        <TableCell className="capitalize text-muted-foreground">
-                          {rec.gender ?? '—'}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <span>{rec.zoneName}</span>
-                            <Badge
-                              variant={rec.severity === 'high' ? 'destructive' : 'outline'}
-                              className="text-[10px] uppercase"
-                            >
-                              {rec.severity}
-                            </Badge>
-                          </div>
-                        </TableCell>
-                        <TableCell className="tabular-nums text-muted-foreground">
-                          {rec.entryLocal}
-                        </TableCell>
-                        <TableCell className="tabular-nums">
-                          {rec.exitLocal ? (
-                            <span className="text-muted-foreground">{rec.exitLocal}</span>
-                          ) : (
-                            <Badge variant="secondary" className="gap-1.5">
-                              <span className="size-1.5 rounded-full bg-status-live motion-safe:animate-pulse" />
-                              Inside
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {formatDwellMinutes(rec.dwellMinutes)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+                  ))}
+                </TableBody>
+              </Table>
 
               <div className="mt-4 flex items-center justify-between gap-2 border-t pt-4 text-sm">
                 <span className="text-muted-foreground tabular-nums">
