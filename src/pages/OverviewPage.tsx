@@ -135,7 +135,9 @@ export function OverviewPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Overview Dashboard</h1>
           <p className="text-sm text-muted-foreground">
-            {selectedSite ? `${selectedSite.name} • ${range.label}` : 'Loading site analytics...'}
+            {selectedSite
+              ? `${selectedSite.name} (${selectedSite.city}, ${selectedSite.country}) • ${selectedSite.zones.length} zones • ${range.label}`
+              : 'Loading site analytics...'}
           </p>
         </div>
         {zoneEntries.length > 0 && (
@@ -206,7 +208,7 @@ export function OverviewPage() {
           }
         />
         <KpiCard
-          title="Today's Footfall"
+          title={preset === 'today' ? "Today's Footfall" : 'Total Footfall'}
           value={footfallQuery.data?.footfall ?? 0}
           icon={Footprints}
           loading={isOverviewLoading}

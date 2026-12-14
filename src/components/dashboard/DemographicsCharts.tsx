@@ -44,6 +44,9 @@ export function DemographicsCharts({
     { male: 0, female: 0 },
   )
   const grandTotal = totals.male + totals.female
+  const malePct = grandTotal > 0 ? Math.round((totals.male / grandTotal) * 100) : 0
+  const femalePct = grandTotal > 0 ? 100 - malePct : 0
+
   const pieData = [
     { name: 'Male', value: Math.round(totals.male), fill: 'var(--chart-2)' },
     { name: 'Female', value: Math.round(totals.female), fill: 'var(--chart-4)' },
@@ -52,11 +55,25 @@ export function DemographicsCharts({
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle>Demographics Timeline</CardTitle>
-          <CardDescription>
-            Male vs Female hourly presence {timezone ? `(${timezone})` : ''}
-          </CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+          <div>
+            <CardTitle>Demographics Timeline</CardTitle>
+            <CardDescription>
+              Male vs Female hourly presence {timezone ? `(${timezone})` : ''}
+            </CardDescription>
+          </div>
+          {!loading && series.length > 0 && (
+            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full" style={{ background: 'var(--chart-2)' }} />
+                Male
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full" style={{ background: 'var(--chart-4)' }} />
+                Female
+              </span>
+            </div>
+          )}
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -116,34 +133,57 @@ export function DemographicsCharts({
             </div>
           ) : (
             <div className="flex flex-col items-center animate-in fade-in-0 duration-300 ease-out">
-              <ChartContainer config={chartConfig} className="h-[210px] w-full">
-                <PieChart>
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Pie
-                    data={pieData}
-                    dataKey="value"
-                    nameKey="name"
-                    innerRadius={56}
-                    outerRadius={82}
-                    paddingAngle={3}
-                    isAnimationActive={!reducedMotion}
-                    animationDuration={800}
-                    animationEasing="ease-out"
-                  >
-                    {pieData.map((entry) => (
-                      <Cell key={entry.name} fill={entry.fill} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-              <div className="mt-2 flex gap-6 text-sm tabular-nums">
-                <div className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full" style={{ background: 'var(--chart-2)' }} />
-                  <TextMorph respectReducedMotion>{`Male ${Math.round((totals.male / grandTotal) * 100)}%`}</TextMorph>
+              <div className="relative w-full">
+                <ChartContainer config={chartConfig} className="h-[200px] w-full">
+                  <PieChart>
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Pie
+                      data={pieData}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={58}
+                      outerRadius={82}
+                      paddingAngle={3}
+                      isAnimationActive={!reducedMotion}
+                      animationDuration={800}
+                      animationEasing="ease-out"
+                    >
+                      {pieData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.fill} />
+                      ))}
+                    </Pie>
+                  </PieChart>
+                </ChartContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-lg font-semibold tracking-tight tabular-nums">
+                    {malePct >= femalePct ? `${malePct}%` : `${femalePct}%`}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {malePct >= femalePct ? 'Male' : 'Female'}
+                  </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full" style={{ background: 'var(--chart-4)' }} />
-                  <TextMorph respectReducedMotion>{`Female ${Math.round((totals.female / grandTotal) * 100)}%`}</TextMorph>
+              </div>
+
+              <div className="mt-2 w-full space-y-2">
+                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full transition-[width] duration-300 ease-out"
+                    style={{ width: `${malePct}%`, background: 'var(--chart-2)' }}
+                  />
+                  <div
+                    className="h-full transition-[width] duration-300 ease-out"
+                    style={{ width: `${femalePct}%`, background: 'var(--chart-4)' }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-sm tabular-nums">
+                  <div className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full" style={{ background: 'var(--chart-2)' }} />
+                    <TextMorph respectReducedMotion>{`Male ${malePct}%`}</TextMorph>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full" style={{ background: 'var(--chart-4)' }} />
+                    <TextMorph respectReducedMotion>{`Female ${femalePct}%`}</TextMorph>
+                  </div>
                 </div>
               </div>
             </div>

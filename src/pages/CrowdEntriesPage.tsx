@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
+import { ChevronLeft, ChevronRight, RefreshCw, Search, X } from 'lucide-react'
 import { getEntryExit } from '@/api/analytics'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -141,6 +141,22 @@ export function CrowdEntriesPage() {
               Inside Only
             </Button>
 
+            {(searchTerm || insideOnly) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="ps-2 pe-2.5"
+                onClick={() => {
+                  setSearchTerm('')
+                  setInsideOnly(false)
+                }}
+              >
+                <X className="size-3.5" strokeWidth={2} absoluteStrokeWidth />
+                Clear
+              </Button>
+            )}
+
             <span className="ml-1 text-xs text-muted-foreground">Rows</span>
             <Select
               value={String(pageSize)}
@@ -180,7 +196,7 @@ export function CrowdEntriesPage() {
             <>
               <div className="overflow-x-auto">
                 <Table>
-                  <TableHeader>
+                  <TableHeader className="bg-muted/40">
                     <TableRow>
                       <TableHead>Visitor</TableHead>
                       <TableHead>Gender</TableHead>
@@ -215,7 +231,10 @@ export function CrowdEntriesPage() {
                           {rec.exitLocal ? (
                             <span className="text-muted-foreground">{rec.exitLocal}</span>
                           ) : (
-                            <Badge variant="secondary">Inside</Badge>
+                            <Badge variant="secondary" className="gap-1.5">
+                              <span className="size-1.5 rounded-full bg-status-live motion-safe:animate-pulse" />
+                              Inside
+                            </Badge>
                           )}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
