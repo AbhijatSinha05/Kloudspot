@@ -1,6 +1,4 @@
-export type DatePreset = 'latest' | 'today' | 'yesterday' | 'last7d' | 'custom'
-
-export const LATEST_DATASET_DATE = '2026-10-30'
+export type DatePreset = 'today' | 'yesterday' | 'last7d' | 'custom'
 
 export interface UtcRange {
   fromUtc: number
@@ -64,18 +62,12 @@ export function getSiteDayBoundsUtc(dateStr: string, timeZone: string): { fromUt
   return { fromUtc, toUtc }
 }
 
-/** Resolves a preset ('latest' | 'today' | 'yesterday' | 'last7d') in the site's timezone. */
+/** Resolves a preset ('today' | 'yesterday' | 'last7d') in the site's timezone. */
 export function getRangeForPreset(
   preset: Exclude<DatePreset, 'custom'>,
   timeZone: string,
   nowMs = Date.now(),
 ): UtcRange {
-  if (preset === 'latest') {
-    return {
-      ...getSiteDayBoundsUtc(LATEST_DATASET_DATE, timeZone),
-      label: 'Oct 30, 2026 (Latest Active)',
-    }
-  }
   const todayStr = getSiteDateString(nowMs, timeZone)
   if (preset === 'today') {
     return { ...getSiteDayBoundsUtc(todayStr, timeZone), label: 'Today' }

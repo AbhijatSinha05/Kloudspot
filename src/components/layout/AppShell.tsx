@@ -49,7 +49,6 @@ import { SocketProvider, useRealtime } from '@/realtime/SocketContext'
 import { AlertsDrawer } from './AlertsDrawer'
 
 const PRESET_LABELS: Record<DatePreset, string> = {
-  latest: 'Latest Active',
   today: 'Today',
   yesterday: 'Yesterday',
   last7d: 'Last 7 Days',
@@ -217,7 +216,6 @@ function AuthenticatedShellInner() {
                 <SelectValue>{PRESET_LABELS[preset]}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="latest">Latest Active</SelectItem>
                 <SelectItem value="today">Today</SelectItem>
                 <SelectItem value="yesterday">Yesterday</SelectItem>
                 <SelectItem value="last7d">Last 7 Days</SelectItem>

@@ -11,7 +11,7 @@ import {
 } from '@/lib/timezone'
 
 const SITE_STORAGE_KEY = 'kloudspot_selected_site'
-const PRESET_STORAGE_KEY = 'kloudspot_date_preset_v2'
+const PRESET_STORAGE_KEY = 'kloudspot_date_preset_v3'
 const CUSTOM_DATE_STORAGE_KEY = 'kloudspot_custom_date'
 
 interface DashboardFilterContextValue {
@@ -32,16 +32,10 @@ const DashboardFilterContext = createContext<DashboardFilterContextValue | null>
 
 function readInitialPreset(): DatePreset {
   const saved = sessionStorage.getItem(PRESET_STORAGE_KEY)
-  if (
-    saved === 'latest' ||
-    saved === 'today' ||
-    saved === 'yesterday' ||
-    saved === 'last7d' ||
-    saved === 'custom'
-  ) {
+  if (saved === 'today' || saved === 'yesterday' || saved === 'last7d' || saved === 'custom') {
     return saved
   }
-  return 'latest'
+  return 'today'
 }
 
 /** Shares and persists selected site and site-timezone UTC date range across views. */

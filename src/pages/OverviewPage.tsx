@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, Clock, Footprints, Play, RefreshCw } from 'lucide-react'
-import { getDemographics, getDwell, getFootfall, getOccupancy } from '@/api/analytics'
+import type { DemographicsBucket, OccupancyBucket } from '@/api/types'
+import { getDemographics, getDwell, getEntryExit, getFootfall, getOccupancy } from '@/api/analytics'
 import { DemographicsCharts } from '@/components/dashboard/DemographicsCharts'
 import { KpiCard } from '@/components/dashboard/KpiCard'
 import { OccupancyChart } from '@/components/dashboard/OccupancyChart'
@@ -10,16 +11,26 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useDashboardFilters } from '@/context/DashboardFilterContext'
 import { computeDeltaPercent, formatDwellMinutes } from '@/lib/metrics'
-import { getPreviousPeriodRange } from '@/lib/timezone'
+import { getPreviousPeriodRange, getSiteDateString } from '@/lib/timezone'
 import { useRealtime } from '@/realtime/SocketContext'
 
 const HISTORICAL_STALE_MS = 24 * 60 * 60 * 1000
 const LIVE_STALE_MS = 60_000
+const EMPTY_OCCUPANCY_BUCKETS: OccupancyBucket[] = []
+const EMPTY_DEMOGRAPHICS_BUCKETS: DemographicsBucket[] = []
 
 /** Main overview analytics screen combining live occupancy, KPIs, and time-series charts. */
 export function OverviewPage() {
-  const { selectedSite, selectedSiteId, isLoadingSites, sitesError, preset, range } =
-    useDashboardFilters()
+  const {
+    selectedSite,
+    selectedSiteId,
+    isLoadingSites,
+    sitesError,
+    preset,
+    range,
+    setPreset,
+    setCustomDate,
+  } = useDashboardFilters()
   const { liveOccupancy, zoneOccupancy, startSim, simBusy } = useRealtime()
   const [mountNowMs] = useState(() => Date.now())
 
@@ -91,8 +102,14 @@ export function OverviewPage() {
     staleTime,
   })
 
-  const buckets = occupancyQuery.data?.buckets ?? []
-  const latestBucketOcc = buckets.length > 0 ? Math.round(buckets[buckets.length - 1].avg) : 0
+  const buckets = occupancyQuery.data?.buckets ?? EMPTY_OCCUPANCY_BUCKETS
+  const demographicsBuckets = demographicsQuery.data?.buckets ?? EMPTY_DEMOGRAPHICS_BUCKETS
+  const latestActiveBucket = [...buckets].reverse().find((b) => b.avg > 0)
+  const latestBucketOcc = latestActiveBucket
+    ? Math.round(latestActiveBucket.avg)
+    : buckets.length > 0
+      ? Math.round(buckets[buckets.length - 1].avg)
+      : 0
   const displayedLiveOccupancy = liveOccupancy ?? latestBucketOcc
 
   const footfallDelta =
@@ -126,6 +143,42 @@ export function OverviewPage() {
     !isOverviewLoading &&
     (footfallQuery.data?.footfall ?? 0) === 0 &&
     buckets.every((b) => b.avg === 0)
+
+  // If "Today" has zero records, look up the newest recorded visit and jump to its date dynamically.
+  const latestRecordQuery = useQuery({
+    queryKey: ['latest-entry-date', selectedSiteId],
+    queryFn: () =>
+      getEntryExit({
+        siteId: selectedSiteId!,
+        fromUtc: 0,
+        toUtc: mountNowMs + 86_400_000,
+        pageSize: 1,
+        pageNumber: 1,
+      }),
+    enabled: Boolean(selectedSiteId) && preset === 'today' && noDataInRange,
+    staleTime: 5 * 60_000,
+  })
+
+  useEffect(() => {
+    if (!selectedSiteId || !selectedSite || preset !== 'today' || !noDataInRange) return
+    const latestEntry = latestRecordQuery.data?.records?.[0]
+    if (!latestEntry) return
+    const latestDate = getSiteDateString(latestEntry.entryUtc, selectedSite.timezone)
+    const todayDate = getSiteDateString(mountNowMs, selectedSite.timezone)
+    if (latestDate !== todayDate) {
+      setCustomDate(latestDate)
+      setPreset('custom')
+    }
+  }, [
+    latestRecordQuery.data,
+    mountNowMs,
+    noDataInRange,
+    preset,
+    selectedSite,
+    selectedSiteId,
+    setCustomDate,
+    setPreset,
+  ])
 
   const zoneEntries = Object.entries(zoneOccupancy)
 
@@ -182,8 +235,8 @@ export function OverviewPage() {
           <AlertTitle>No activity recorded for {range.label}</AlertTitle>
           <AlertDescription className="mt-2 flex flex-wrap items-center gap-2">
             <span>
-              Start the live simulator to stream real-time activity, or choose Latest Active in the
-              date selector.
+              Start the live simulator to stream real-time activity, or choose another date range
+              in the header.
             </span>
             <Button
               size="sm"
@@ -240,7 +293,7 @@ export function OverviewPage() {
       />
 
       <DemographicsCharts
-        buckets={demographicsQuery.data?.buckets ?? []}
+        buckets={demographicsBuckets}
         timezone={demographicsQuery.data?.timezone ?? selectedSite?.timezone}
         multiDay={multiDay}
         loading={isOverviewLoading}

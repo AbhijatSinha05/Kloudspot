@@ -26,10 +26,4 @@ describe('timezone helpers', () => {
     expect(range.fromUtc).toBe(1765292400000)
     expect(range.toUtc).toBe(1765378799999)
   })
-
-  it('resolves latest preset to the active staging dataset day in site timezone', () => {
-    const range = getRangeForPreset('latest', 'Asia/Dubai')
-    expect(range.fromUtc).toBe(Date.UTC(2026, 9, 29, 20, 0, 0, 0))
-    expect(range.toUtc).toBe(Date.UTC(2026, 9, 30, 19, 59, 59, 999))
-  })
 })

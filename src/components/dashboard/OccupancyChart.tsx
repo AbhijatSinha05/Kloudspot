@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import type { OccupancyBucket } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -27,18 +28,30 @@ interface OccupancyChartProps {
 }
 
 /** Time-series area chart rendering hourly occupancy averages in site local time. */
-export function OccupancyChart({ buckets, timezone, multiDay, loading }: OccupancyChartProps) {
+export const OccupancyChart = memo(function OccupancyChart({
+  buckets,
+  timezone,
+  multiDay,
+  loading,
+}: OccupancyChartProps) {
   const reducedMotion = usePrefersReducedMotion()
-  const data = buckets.map((b) => ({
-    time: formatBucketHourLabel(b.local, multiDay),
-    fullLocal: b.local,
-    avg: Math.round(b.avg * 10) / 10,
-  }))
+  const data = useMemo(
+    () =>
+      buckets.map((b) => ({
+        time: formatBucketHourLabel(b.local, multiDay),
+        fullLocal: b.local,
+        avg: Math.round(b.avg * 10) / 10,
+      })),
+    [buckets, multiDay],
+  )
 
-  const peakBucket =
-    data.length > 0
-      ? data.reduce((best, cur) => (cur.avg > best.avg ? cur : best), data[0])
-      : null
+  const peakBucket = useMemo(
+    () =>
+      data.length > 0
+        ? data.reduce((best, cur) => (cur.avg > best.avg ? cur : best), data[0])
+        : null,
+    [data],
+  )
 
   return (
     <Card>
@@ -65,7 +78,7 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
         ) : (
           <ChartContainer
             config={chartConfig}
-            className="h-[280px] w-full"
+            className="aspect-auto h-[280px] w-full"
           >
             <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
               <defs>
@@ -77,7 +90,15 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="time" tickLine={false} axisLine={false} minTickGap={24} />
               <YAxis tickLine={false} axisLine={false} width={40} />
-              <ChartTooltip content={<ChartTooltipContent labelKey="fullLocal" />} />
+              <ChartTooltip
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(_label, payload) =>
+                      String(payload?.[0]?.payload?.fullLocal ?? '')
+                    }
+                  />
+                }
+              />
               <Area
                 type="monotone"
                 dataKey="avg"
@@ -85,8 +106,8 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
                 fill="url(#occupancyAreaGradient)"
                 strokeWidth={2}
                 isAnimationActive={!reducedMotion}
-                animationDuration={850}
-                animationEasing="ease-out"
+                animationDuration={650}
+                animationEasing="ease"
               />
             </AreaChart>
           </ChartContainer>
@@ -94,4 +115,4 @@ export function OccupancyChart({ buckets, timezone, multiDay, loading }: Occupan
       </CardContent>
     </Card>
   )
-}
+})

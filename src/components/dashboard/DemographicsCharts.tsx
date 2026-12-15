@@ -1,4 +1,5 @@
-import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, XAxis, YAxis } from 'recharts'
+import { memo, useMemo } from 'react'
+import { CartesianGrid, Line, LineChart, Pie, PieChart, XAxis, YAxis } from 'recharts'
 import { TextMorph } from 'torph/react'
 import type { DemographicsBucket } from '@/api/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -25,32 +26,46 @@ interface DemographicsChartsProps {
 }
 
 /** Dual-series Male vs Female timeline chart paired with a gender share donut breakdown. */
-export function DemographicsCharts({
+export const DemographicsCharts = memo(function DemographicsCharts({
   buckets,
   timezone,
   multiDay,
   loading,
 }: DemographicsChartsProps) {
   const reducedMotion = usePrefersReducedMotion()
-  const series = buckets.map((b) => ({
-    time: formatBucketHourLabel(b.local, multiDay),
-    fullLocal: b.local,
-    male: Math.round(b.male * 10) / 10,
-    female: Math.round(b.female * 10) / 10,
-  }))
+  const series = useMemo(
+    () =>
+      buckets.map((b) => ({
+        time: formatBucketHourLabel(b.local, multiDay),
+        fullLocal: b.local,
+        male: Math.round(b.male * 10) / 10,
+        female: Math.round(b.female * 10) / 10,
+      })),
+    [buckets, multiDay],
+  )
 
-  const totals = buckets.reduce(
-    (acc, b) => ({ male: acc.male + b.male, female: acc.female + b.female }),
-    { male: 0, female: 0 },
+  const totals = useMemo(
+    () =>
+      buckets.reduce(
+        (acc, b) => ({ male: acc.male + b.male, female: acc.female + b.female }),
+        { male: 0, female: 0 },
+      ),
+    [buckets],
   )
   const grandTotal = totals.male + totals.female
   const malePct = grandTotal > 0 ? Math.round((totals.male / grandTotal) * 100) : 0
   const femalePct = grandTotal > 0 ? 100 - malePct : 0
 
-  const pieData = [
-    { name: 'Male', value: Math.round(totals.male), fill: 'var(--chart-2)' },
-    { name: 'Female', value: Math.round(totals.female), fill: 'var(--chart-4)' },
-  ]
+  const roundedMale = Math.round(totals.male * 10) / 10
+  const roundedFemale = Math.round(totals.female * 10) / 10
+  const pieData = useMemo(
+    () =>
+      [
+        { name: 'Male', value: roundedMale, fill: 'var(--chart-2)' },
+        { name: 'Female', value: roundedFemale, fill: 'var(--chart-4)' },
+      ].filter((d) => d.value > 0),
+    [roundedMale, roundedFemale],
+  )
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -83,12 +98,20 @@ export function DemographicsCharts({
               No demographic data for this period.
             </div>
           ) : (
-            <ChartContainer config={chartConfig} className="h-[280px] w-full">
+            <ChartContainer config={chartConfig} className="aspect-auto h-[280px] w-full">
               <LineChart data={series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" />
                 <XAxis dataKey="time" tickLine={false} axisLine={false} minTickGap={24} />
                 <YAxis tickLine={false} axisLine={false} width={40} />
-                <ChartTooltip content={<ChartTooltipContent labelKey="fullLocal" />} />
+                <ChartTooltip
+                  content={
+                    <ChartTooltipContent
+                      labelFormatter={(_label, payload) =>
+                        String(payload?.[0]?.payload?.fullLocal ?? '')
+                      }
+                    />
+                  }
+                />
                 <Line
                   type="monotone"
                   dataKey="male"
@@ -96,8 +119,8 @@ export function DemographicsCharts({
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={!reducedMotion}
-                  animationDuration={850}
-                  animationEasing="ease-out"
+                  animationDuration={650}
+                  animationEasing="ease"
                 />
                 <Line
                   type="monotone"
@@ -106,9 +129,8 @@ export function DemographicsCharts({
                   strokeWidth={2}
                   dot={false}
                   isAnimationActive={!reducedMotion}
-                  animationBegin={100}
-                  animationDuration={850}
-                  animationEasing="ease-out"
+                  animationDuration={650}
+                  animationEasing="ease"
                 />
               </LineChart>
             </ChartContainer>
@@ -131,24 +153,24 @@ export function DemographicsCharts({
           ) : (
             <div className="flex flex-col items-center">
               <div className="relative w-full">
-                <ChartContainer config={chartConfig} className="h-[200px] w-full">
+                <ChartContainer config={chartConfig} className="aspect-auto h-[200px] w-full">
                   <PieChart>
-                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartTooltip content={<ChartTooltipContent hideLabel />} />
                     <Pie
                       data={pieData}
                       dataKey="value"
                       nameKey="name"
+                      startAngle={90}
+                      endAngle={-270}
                       innerRadius={58}
                       outerRadius={82}
-                      paddingAngle={3}
+                      paddingAngle={pieData.length > 1 ? 3 : 0}
+                      stroke="none"
                       isAnimationActive={!reducedMotion}
-                      animationDuration={800}
-                      animationEasing="ease-out"
-                    >
-                      {pieData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.fill} />
-                      ))}
-                    </Pie>
+                      animationBegin={0}
+                      animationDuration={650}
+                      animationEasing="ease"
+                    />
                   </PieChart>
                 </ChartContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
@@ -189,4 +211,4 @@ export function DemographicsCharts({
       </Card>
     </div>
   )
-}
+})
