@@ -17,12 +17,33 @@ interface AlertsDrawerProps {
   onOpenChange: (open: boolean) => void
   alerts: NormalizedAlert[]
   onClear: () => void
+  selectedSiteId?: string | null
+  selectedSiteName?: string | null
 }
 
-/** Slide-over real-time alert feed with severity filtering tabs. */
-export function AlertsDrawer({ open, onOpenChange, alerts, onClear }: AlertsDrawerProps) {
+/** Slide-over real-time alert feed with site-scope and severity filtering tabs. */
+export function AlertsDrawer({
+  open,
+  onOpenChange,
+  alerts,
+  onClear,
+  selectedSiteId,
+  selectedSiteName,
+}: AlertsDrawerProps) {
   const [filter, setFilter] = useState<'all' | 'high' | 'medium' | 'low'>('all')
-  const visible = filter === 'all' ? alerts : alerts.filter((a) => a.severity === filter)
+  const [siteScope, setSiteScope] = useState<'site' | 'all'>('site')
+  const effectiveScope = selectedSiteId ? siteScope : 'all'
+
+  const matchesSelectedSite = (a: NormalizedAlert) => {
+    if (!selectedSiteId) return true
+    if (a.siteId) return a.siteId === selectedSiteId
+    return selectedSiteName ? a.siteLabel === selectedSiteName : true
+  }
+
+  const siteScopedAlerts = effectiveScope === 'site' ? alerts.filter(matchesSelectedSite) : alerts
+  const thisSiteCount = alerts.filter(matchesSelectedSite).length
+  const visible =
+    filter === 'all' ? siteScopedAlerts : siteScopedAlerts.filter((a) => a.severity === filter)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -38,6 +59,28 @@ export function AlertsDrawer({ open, onOpenChange, alerts, onClear }: AlertsDraw
             )}
           </div>
           <SheetDescription>Real-time Socket.IO zone entry and exit activity.</SheetDescription>
+          {selectedSiteId && (
+            <div className="flex items-center gap-1.5 pt-1" role="group" aria-label="Alert site scope">
+              <Button
+                type="button"
+                size="xs"
+                variant={effectiveScope === 'site' ? 'default' : 'outline'}
+                aria-pressed={effectiveScope === 'site'}
+                onClick={() => setSiteScope('site')}
+              >
+                {selectedSiteName ? selectedSiteName : 'This site'} ({thisSiteCount})
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant={effectiveScope === 'all' ? 'default' : 'outline'}
+                aria-pressed={effectiveScope === 'all'}
+                onClick={() => setSiteScope('all')}
+              >
+                All sites ({alerts.length})
+              </Button>
+            </div>
+          )}
           <Tabs value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="all">All</TabsTrigger>
@@ -52,8 +95,16 @@ export function AlertsDrawer({ open, onOpenChange, alerts, onClear }: AlertsDraw
           {visible.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
               <BellOff className="mb-2 size-8 opacity-40" strokeWidth={1.5} absoluteStrokeWidth />
-              <p className="text-sm font-medium">No alerts recorded yet</p>
-              <p className="text-xs">Incoming Socket.IO alert events appear here in real time.</p>
+              <p className="text-sm font-medium">
+                {effectiveScope === 'site' && selectedSiteName
+                  ? `No alerts for ${selectedSiteName}`
+                  : 'No alerts recorded yet'}
+              </p>
+              <p className="text-xs">
+                {effectiveScope === 'site' && alerts.length > 0
+                  ? `${alerts.length} alert${alerts.length === 1 ? '' : 's'} in other sites — switch to All sites above.`
+                  : 'Incoming Socket.IO alert events appear here in real time.'}
+              </p>
             </div>
           ) : (
             visible.map((alert) => (

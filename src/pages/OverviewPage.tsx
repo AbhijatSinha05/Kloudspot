@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, Clock, Footprints, Play, RefreshCw } from 'lucide-react'
 import type { DemographicsBucket, OccupancyBucket } from '@/api/types'
@@ -31,7 +31,7 @@ export function OverviewPage() {
     setPreset,
     setCustomDate,
   } = useDashboardFilters()
-  const { liveOccupancy, zoneOccupancy, startSim, simBusy } = useRealtime()
+  const { liveOccupancy, liveOccupancyUpdatedAt, zoneOccupancy, startSim, simBusy } = useRealtime()
   const [mountNowMs] = useState(() => Date.now())
 
   const prevRange = getPreviousPeriodRange(range.fromUtc, range.toUtc)
@@ -104,6 +104,22 @@ export function OverviewPage() {
 
   const buckets = occupancyQuery.data?.buckets ?? EMPTY_OCCUPANCY_BUCKETS
   const demographicsBuckets = demographicsQuery.data?.buckets ?? EMPTY_DEMOGRAPHICS_BUCKETS
+
+  // Reflect real-time Socket.IO occupancy into the active current-hour bucket without polling.
+  const chartBuckets = useMemo(() => {
+    if (liveOccupancy === null || buckets.length === 0) return buckets
+    const refMs = liveOccupancyUpdatedAt ?? mountNowMs
+    let updated = false
+    const next = buckets.map((b) => {
+      if (refMs >= b.utc && refMs < b.utc + 3_600_000 && b.avg !== liveOccupancy) {
+        updated = true
+        return { ...b, avg: liveOccupancy }
+      }
+      return b
+    })
+    return updated ? next : buckets
+  }, [buckets, liveOccupancy, liveOccupancyUpdatedAt, mountNowMs])
+
   const latestActiveBucket = [...buckets].reverse().find((b) => b.avg > 0)
   const latestBucketOcc = latestActiveBucket
     ? Math.round(latestActiveBucket.avg)
@@ -286,7 +302,7 @@ export function OverviewPage() {
       </div>
 
       <OccupancyChart
-        buckets={buckets}
+        buckets={chartBuckets}
         timezone={occupancyQuery.data?.timezone ?? selectedSite?.timezone}
         multiDay={multiDay}
         loading={isOverviewLoading}

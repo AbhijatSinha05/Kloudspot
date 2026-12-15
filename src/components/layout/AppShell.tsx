@@ -321,6 +321,8 @@ function AuthenticatedShellInner() {
         onOpenChange={setAlertsOpen}
         alerts={alerts}
         onClear={clearAlerts}
+        selectedSiteId={selectedSiteId}
+        selectedSiteName={selectedSite?.name}
       />
     </SidebarProvider>
   )

@@ -36,4 +36,28 @@ describe('AlertsDrawer', () => {
     expect(screen.getByText('HIGH Zone')).toBeInTheDocument()
     expect(screen.queryByText('LOW Zone')).not.toBeInTheDocument()
   })
+
+  it('scopes alerts to the active site by default and lets operators switch to All sites', async () => {
+    const user = userEvent.setup()
+    const multiSiteAlerts: NormalizedAlert[] = [
+      { ...alerts[0], id: 's1-a', siteId: 's1', siteLabel: 'Dubai Mall' },
+      { ...alerts[1], id: 's2-a', siteId: 's2', siteLabel: 'Tokyo Station', zoneLabel: 'Tokyo Zone' },
+    ]
+    render(
+      <AlertsDrawer
+        open
+        onOpenChange={vi.fn()}
+        alerts={multiSiteAlerts}
+        onClear={vi.fn()}
+        selectedSiteId="s1"
+        selectedSiteName="Dubai Mall"
+      />,
+    )
+
+    expect(screen.getByText('HIGH Zone')).toBeInTheDocument()
+    expect(screen.queryByText('Tokyo Zone')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /all sites \(2\)/i }))
+    expect(screen.getByText('Tokyo Zone')).toBeInTheDocument()
+  })
 })

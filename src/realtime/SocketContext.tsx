@@ -10,12 +10,14 @@ import { extractOccupancyCount, normalizeAlertEvent, type NormalizedAlert } from
 interface LiveSiteState {
   siteId: string | null
   count: number | null
+  updatedAt: number | null
   zones: Record<string, number>
 }
 
 interface RealtimeContextValue {
   connected: boolean
   liveOccupancy: number | null
+  liveOccupancyUpdatedAt: number | null
   zoneOccupancy: Record<string, number>
   alerts: NormalizedAlert[]
   unreadCount: number
@@ -46,6 +48,7 @@ export function SocketProvider({
   const [liveState, setLiveState] = useState<LiveSiteState>({
     siteId: selectedSiteId,
     count: null,
+    updatedAt: null,
     zones: {},
   })
   const [alerts, setAlerts] = useState<NormalizedAlert[]>([])
@@ -80,9 +83,14 @@ export function SocketProvider({
       setLiveState((prev) => {
         const sameSite = prev.siteId === currentSite
         const baseZones = sameSite ? prev.zones : {}
+        const eventTs =
+          typeof payload.timestamp === 'number' && Number.isFinite(payload.timestamp)
+            ? payload.timestamp
+            : Date.now()
         return {
           siteId: currentSite,
           count: nextCount !== null ? nextCount : sameSite ? prev.count : null,
+          updatedAt: nextCount !== null ? eventTs : sameSite ? prev.updatedAt : null,
           zones:
             zoneKey && zoneVal !== undefined
               ? { ...baseZones, [String(zoneKey)]: zoneVal }
@@ -148,6 +156,7 @@ export function SocketProvider({
       value={{
         connected,
         liveOccupancy: isCurrentSite ? liveState.count : null,
+        liveOccupancyUpdatedAt: isCurrentSite ? liveState.updatedAt : null,
         zoneOccupancy: isCurrentSite ? liveState.zones : {},
         alerts,
         unreadCount,

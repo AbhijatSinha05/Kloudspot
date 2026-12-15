@@ -28,16 +28,19 @@ import { formatDwellMinutes } from '@/lib/metrics'
 
 const HISTORICAL_STALE_MS = 24 * 60 * 60 * 1000
 const LIVE_STALE_MS = 60_000
+const MAX_FILTER_SCAN_RECORDS = 2000
 
 /** Paginated visit-level entry/exit audit table for the selected site and date window. */
 export function CrowdEntriesPage() {
   const { selectedSite, selectedSiteId, preset, range } = useDashboardFilters()
   const [mountNowMs] = useState(() => Date.now())
-  const filterKey = `${selectedSiteId ?? ''}:${range.fromUtc}:${range.toUtc}`
-  const [pagination, setPagination] = useState({ key: filterKey, page: 1 })
   const [pageSize, setPageSize] = useState(25)
   const [searchTerm, setSearchTerm] = useState('')
   const [insideOnly, setInsideOnly] = useState(false)
+  const trimmedSearch = searchTerm.trim()
+  const isFilterActive = Boolean(trimmedSearch) || insideOnly
+  const filterKey = `${selectedSiteId ?? ''}:${range.fromUtc}:${range.toUtc}:${trimmedSearch}:${insideOnly ? '1' : '0'}`
+  const [pagination, setPagination] = useState({ key: filterKey, page: 1 })
   const staleTime =
     preset !== 'today' && range.toUtc < mountNowMs - 3600_000 ? HISTORICAL_STALE_MS : LIVE_STALE_MS
 
@@ -64,10 +67,28 @@ export function CrowdEntriesPage() {
   })
 
   const data = query.data
-  const records = data?.records
+  const totalRecords = data?.totalRecords ?? 0
+  const needsFullScan = isFilterActive && (data?.totalPages ?? 1) > 1
+  const scanPageSize = Math.min(Math.max(totalRecords, pageSize), MAX_FILTER_SCAN_RECORDS)
+
+  const fullRangeQuery = useQuery({
+    queryKey: ['entry-exit-scan', selectedSiteId, range.fromUtc, range.toUtc, scanPageSize],
+    queryFn: () =>
+      getEntryExit({
+        siteId: selectedSiteId!,
+        fromUtc: range.fromUtc,
+        toUtc: range.toUtc,
+        pageSize: scanPageSize,
+        pageNumber: 1,
+      }),
+    enabled: Boolean(selectedSiteId) && needsFullScan,
+    staleTime,
+  })
+
+  const sourceRecords = needsFullScan ? fullRangeQuery.data?.records : data?.records
   const filteredRecords = useMemo(() => {
-    const list = records ?? []
-    const q = searchTerm.trim().toLowerCase()
+    const list = sourceRecords ?? []
+    const q = trimmedSearch.toLowerCase()
     return list.filter((rec) => {
       if (insideOnly && rec.exitUtc !== null) return false
       if (!q) return true
@@ -77,10 +98,16 @@ export function CrowdEntriesPage() {
         String(rec.severity).toLowerCase().includes(q)
       )
     })
-  }, [records, searchTerm, insideOnly])
+  }, [sourceRecords, trimmedSearch, insideOnly])
 
-  const totalPages = Math.max(1, data?.totalPages ?? 1)
-  const totalRecords = data?.totalRecords ?? 0
+  const isScanning = needsFullScan && fullRangeQuery.isLoading
+  const visibleRecords = needsFullScan
+    ? filteredRecords.slice((pageNumber - 1) * pageSize, pageNumber * pageSize)
+    : filteredRecords
+
+  const totalPages = needsFullScan
+    ? Math.max(1, Math.ceil(filteredRecords.length / pageSize))
+    : Math.max(1, data?.totalPages ?? 1)
 
   return (
     <div className="space-y-6">
@@ -118,8 +145,22 @@ export function CrowdEntriesPage() {
           <div className="space-y-1">
             <CardTitle>Visitor log</CardTitle>
             <CardDescription className="tabular-nums">
-              <span className="font-medium text-foreground">{totalRecords.toLocaleString()}</span>
-              {' '}records in this period
+              {needsFullScan && !isScanning ? (
+                <>
+                  <span className="font-medium text-foreground">
+                    {filteredRecords.length.toLocaleString()}
+                  </span>{' '}
+                  matching records
+                  {totalRecords > MAX_FILTER_SCAN_RECORDS
+                    ? ` (first ${MAX_FILTER_SCAN_RECORDS.toLocaleString()} of ${totalRecords.toLocaleString()})`
+                    : ` out of ${totalRecords.toLocaleString()}`}
+                </>
+              ) : (
+                <>
+                  <span className="font-medium text-foreground">{totalRecords.toLocaleString()}</span>
+                  {' '}records in this period
+                </>
+              )}
             </CardDescription>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -132,7 +173,7 @@ export function CrowdEntriesPage() {
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Filter current page..."
+                placeholder="Search visitor, zone, severity..."
                 aria-label="Filter entries"
                 className="h-9 w-full ps-8 sm:h-8"
               />
@@ -189,17 +230,19 @@ export function CrowdEntriesPage() {
         </CardHeader>
 
         <CardContent>
-          {query.isLoading ? (
+          {query.isLoading || isScanning ? (
             <div className="space-y-2" aria-label="Loading visitor records">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <Skeleton key={idx} className="h-10 w-full" />
               ))}
             </div>
-          ) : filteredRecords.length === 0 ? (
+          ) : visibleRecords.length === 0 ? (
             <div className="py-14 text-center text-sm text-muted-foreground">
-              {(records?.length ?? 0) === 0
+              {(sourceRecords?.length ?? 0) === 0
                 ? 'No entry/exit records found for this site and date range.'
-                : 'No records on this page match your current filter.'}
+                : needsFullScan
+                  ? 'No records match your current filter.'
+                  : 'No records on this page match your current filter.'}
             </div>
           ) : (
             <>
@@ -227,7 +270,7 @@ export function CrowdEntriesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredRecords.map((rec) => (
+                  {visibleRecords.map((rec) => (
                     <TableRow key={`${rec.personId}-${rec.entryUtc}`} className="hover:bg-muted/30">
                       <TableCell className="font-medium">{rec.personName}</TableCell>
                       <TableCell className="capitalize text-muted-foreground">
